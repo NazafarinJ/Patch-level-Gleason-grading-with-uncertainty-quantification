@@ -126,16 +126,21 @@ def get_class_weights(data_root=None):
 # 2. Image transforms (resize + augmentation)
 # ---------------------------------------------------------------------------
 
+
 def get_transforms(train):
     if train:
         return transforms.Compose([
-            transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)),
+            # Random crop of 70-100% of the patch, resized to 224: small zoom/shift changes.
+            # (Checked on the annotation masks: crops keep the graded tissue as well as the full patch.)
+            transforms.RandomResizedCrop(IMAGE_SIZE, scale=(0.7, 1.0), ratio=(0.9, 1.1)),
             # Tissue has no "up" or "left", so flips and 90-degree turns are safe.
             transforms.RandomHorizontalFlip(),
             transforms.RandomVerticalFlip(),
             transforms.RandomChoice([transforms.RandomRotation((a, a)) for a in (0, 90, 180, 270)]),
-            # Simple stain augmentation: small random changes in H&E colour.
-            transforms.ColorJitter(brightness=0.1, contrast=0.1, saturation=0.1, hue=0.05),
+            # Stain augmentation: H&E colour varies between labs and scanners.
+            transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.08),
+            # Occasionally blur slightly, like an out-of-focus scan.
+            transforms.RandomApply([transforms.GaussianBlur(kernel_size=3, sigma=(0.1, 1.0))], p=0.2),
             transforms.ToTensor(),
             transforms.Normalize(MEAN, STD),
         ])
