@@ -5,4 +5,6 @@ __pycache__/
 *.pt
 results/
 checkpoints/
+checkpoints_aug/
+checkpoints_lr3e5/
 __pycache__/
