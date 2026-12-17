@@ -7,7 +7,6 @@ We use the official patient-wise split:
     test:  partition/Test/Test.xlsx              (2,122 patches)
 
 Labels: 0 = NC, 1 = G3, 2 = G4, 3 = G5
-
 Example:
     from dataset import get_dataloaders, get_class_weights
     loaders = get_dataloaders(batch_size=32)
