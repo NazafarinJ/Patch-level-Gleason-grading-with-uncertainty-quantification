@@ -1,18 +1,14 @@
 """
-metrics.py - classification + calibration metrics for one or more result files.
-
-Required by the project:   accuracy, confusion matrix, per-class AUC (one-vs-rest)
-Extra (one line each):     balanced accuracy, macro-F1, QWK (ordinal grades),
-                           ECE / NLL / Brier (calibration, paper 3)
+Classification and calibration metrics for one or more result files.
 
     python metrics.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv
-    python metrics.py results/fake/*.csv --out results/fake/metrics     (testing)
 
-Writes into --out (default results/metrics):
-    summary.csv                       one row per method (goes into the paper's table)
-    confusion_<method>.png            confusion matrix (counts + row %)
-    reliability_<method>.png          reliability diagram with ECE (paper 3, Fig. 1 style)
-The method name is the file name without .csv (baseline, mc_dropout, ensemble).
+Saves to --out (default results/metrics):
+    summary.csv               one row per method
+    confusion_<method>.pdf    confusion matrix
+    reliability_<method>.pdf  reliability diagram
+
+The method name is taken from the file name (e.g. baseline.csv -> baseline).
 """
 
 import argparse
@@ -20,7 +16,7 @@ from pathlib import Path
 
 import matplotlib
 
-matplotlib.use("Agg")  # save figures without opening windows
+matplotlib.use("Agg")  # save figures without opening a window
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -29,15 +25,15 @@ from sklearn.metrics import (balanced_accuracy_score, cohen_kappa_score, confusi
 
 from results_io import CLASS_NAMES, PROB_COLS, load_results
 
-N_BINS = 15  # same as Guo et al. (paper 3)
+N_BINS = 15  # number of bins used by Guo et al. (2017)
 
 
 # ---------------------------------------------------------------------------
-# Calibration (paper 3)
+# Calibration
 # ---------------------------------------------------------------------------
 
 def calibration_bins(confidence, correct, n_bins=N_BINS):
-    """Split predictions into equal-width confidence bins (0, 1/15], (1/15, 2/15], ..."""
+    """Group predictions into equal-width confidence bins."""
     edges = np.linspace(0, 1, n_bins + 1)
     rows = []
     for lo, hi in zip(edges[:-1], edges[1:]):
@@ -50,20 +46,20 @@ def calibration_bins(confidence, correct, n_bins=N_BINS):
 
 
 def expected_calibration_error(confidence, correct, n_bins=N_BINS):
-    """ECE = sum over bins of (fraction of patches in bin) * |accuracy - confidence|."""
+    """Weighted average of |accuracy - confidence| over the bins."""
     bins = calibration_bins(confidence, correct, n_bins)
     weights = bins["count"] / len(confidence)
     return float((weights * (bins["accuracy"] - bins["confidence"]).abs()).sum())
 
 
 def max_calibration_error(confidence, correct, n_bins=N_BINS):
-    """MCE = the worst bin's |accuracy - confidence|."""
+    """Largest |accuracy - confidence| of any bin."""
     bins = calibration_bins(confidence, correct, n_bins)
     return float((bins["accuracy"] - bins["confidence"]).abs().max())
 
 
 # ---------------------------------------------------------------------------
-# All metrics for one result table
+# Metrics
 # ---------------------------------------------------------------------------
 
 def compute_metrics(df):
@@ -79,7 +75,7 @@ def compute_metrics(df):
         "macro_f1": f1_score(y, pred, average="macro"),
         "qwk": cohen_kappa_score(y, pred, weights="quadratic"),
     }
-    # Per-class AUC: class c vs. all other classes, scored with p_c.
+    # one-vs-rest AUC for each class
     aucs = []
     for c, name in enumerate(CLASS_NAMES):
         is_c = (y == c).astype(int)
@@ -87,7 +83,7 @@ def compute_metrics(df):
         m[f"auc_{name}"] = auc
         aucs.append(auc)
     m["auc_macro"] = np.nanmean(aucs)
-    # Calibration
+    # calibration
     m["ece"] = expected_calibration_error(conf, correct)
     m["mce"] = max_calibration_error(conf, correct)
     m["nll"] = float(-np.log(probs[np.arange(len(y)), y] + 1e-12).mean())
@@ -97,7 +93,7 @@ def compute_metrics(df):
 
 
 # ---------------------------------------------------------------------------
-# Figures
+# Plots
 # ---------------------------------------------------------------------------
 
 def plot_confusion(df, title, path, normalize_rows=True):
@@ -130,8 +126,7 @@ def plot_reliability(df, title, path):
     fig, ax = plt.subplots(figsize=(4, 4))
     ax.bar(bins["lo"], bins["accuracy"], width=width, align="edge", edgecolor="black",
            color="tab:blue", label="Accuracy")
-    # Red box between accuracy and confidence in each bin (above the bar when
-    # over-confident, inside it when under-confident).
+    # gap between accuracy and confidence in each bin
     ax.bar(bins["lo"], (bins["confidence"] - bins["accuracy"]).abs(),
            bottom=np.minimum(bins["confidence"], bins["accuracy"]), width=width, align="edge",
            color="tab:red", alpha=0.35, linewidth=0, label="Gap")
