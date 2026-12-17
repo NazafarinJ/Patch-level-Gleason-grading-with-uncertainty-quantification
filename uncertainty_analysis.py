@@ -184,14 +184,14 @@ def main():
                                        "accuracy": acc, "n_deferred": n_deferred})
 
         threshold = float(np.quantile(df["entropy"], args.split_quantile))
-        plot_certainty_split(df, name, threshold, out / f"certainty_split_{name}.png")
+        plot_certainty_split(df, name, threshold, out / f"certainty_split_{name}.pdf")
 
     detection = pd.DataFrame(detection_rows)
     selective = pd.DataFrame(selective_rows)
     detection.to_csv(out / "error_detection.csv", index=False, float_format="%.4f")
     selective.to_csv(out / "selective_prediction.csv", index=False, float_format="%.4f")
-    plot_coverage_curves(curves, out / "coverage_curves.png")
-    plot_boxplots(box_data, out / "uncertainty_boxplots.png")
+    plot_coverage_curves(curves, out / "coverage_curves.pdf")
+    plot_boxplots(box_data, out / "uncertainty_boxplots.pdf")
 
     pd.set_option("display.width", 120)
     print("Uncertainty vs. correctness (error_auroc: 0.5 = useless, 1 = perfect; aurc: lower = better)")

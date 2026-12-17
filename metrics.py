@@ -163,8 +163,8 @@ def main():
         df = load_results(f)
         m = compute_metrics(df)
         rows.append({"method": name, **m})
-        cm = plot_confusion(df, f"Confusion matrix - {name}", out / f"confusion_{name}.png")
-        plot_reliability(df, name, out / f"reliability_{name}.png")
+        cm = plot_confusion(df, f"Confusion matrix - {name}", out / f"confusion_{name}.pdf")
+        plot_reliability(df, name, out / f"reliability_{name}.pdf")
         print(f"\n=== {name} ({m['n']} patches) ===")
         print(f"accuracy {m['accuracy']:.3f} | balanced acc {m['balanced_accuracy']:.3f} | "
               f"macro-F1 {m['macro_f1']:.3f} | QWK {m['qwk']:.3f}")
