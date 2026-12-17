@@ -1,29 +1,9 @@
-"""
-uncertainty_analysis.py - does the uncertainty actually tell us when the model is wrong?
-
-For every result file and every uncertainty score
-    (1 - maxprob, entropy, and mi when it exists) it computes:
-
-1. Uncertainty vs. correctness
-   - mean score on correct vs. wrong patches
-   - error-detection AUROC: how well the score separates wrong from correct
-     predictions (0.5 = useless, 1.0 = perfect)
-2. High- vs. low-certainty confusion matrices
-   - split the patches at the median entropy (change with --split-quantile):
-     the confident half should have far fewer mistakes than the uncertain half
-3. Selective prediction / deferral to a pathologist
-   - sort patches from most to least certain, keep the most certain fraction
-     ("coverage") and send the rest to a pathologist
-   - accuracy-vs-coverage curve, AURC (area under the risk-coverage curve,
-     lower = better), and a table at 100/90/80/70/50 % coverage
-
-    python uncertainty_analysis.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv
-    python uncertainty_analysis.py results/fake/*.csv --out results/fake/uncertainty   (testing)
-
-Writes into --out (default results/uncertainty):
-    error_detection.csv, selective_prediction.csv
-    certainty_split_<method>.png, coverage_curves.png, uncertainty_boxplots.png
-"""
+# checks whether the uncertainty scores actually flag the wrong predictions
+#   - uncertainty of correct vs wrong predictions (error auroc)
+#   - confusion matrices for the more certain / less certain half
+#   - accuracy when we only keep the most certain patches (rest go to a pathologist)
+#
+# python uncertainty_analysis.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv
 
 import argparse
 from pathlib import Path
@@ -43,39 +23,32 @@ SCORE_LABELS = {"least_conf": "1 - max prob", "entropy": "Entropy", "mi": "Mutua
 
 
 def uncertainty_scores(df):
-    """Higher = more uncertain, for every score that exists in this file."""
+    # higher = more uncertain. baseline has no mi
     scores = {"least_conf": 1 - df["maxprob"].to_numpy(), "entropy": df["entropy"].to_numpy()}
     if df["mi"].notna().all():
         scores["mi"] = df["mi"].to_numpy()
     return scores
 
 
-# ---------------------------------------------------------------------------
-# 1. Uncertainty vs. correctness
-# ---------------------------------------------------------------------------
-
 def error_detection(correct, score):
     wrong = ~correct
+    # auroc of the score for telling wrong predictions apart from correct ones
     auroc = roc_auc_score(wrong, score) if 0 < wrong.sum() < len(wrong) else np.nan
     return {"mean_if_correct": score[correct].mean(),
             "mean_if_wrong": score[wrong].mean() if wrong.any() else np.nan,
             "error_auroc": auroc}
 
 
-# ---------------------------------------------------------------------------
-# 3. Selective prediction
-# ---------------------------------------------------------------------------
-
 def coverage_curve(correct, score):
-    """Accuracy of the kept patches when only the k most certain are kept, k = 1..N."""
-    order = np.argsort(score, kind="stable")  # most certain first
+    # sort from most to least certain, then running accuracy
+    order = np.argsort(score, kind="stable")
     kept_correct = correct[order].astype(float)
     k = np.arange(1, len(score) + 1)
     return k / len(score), np.cumsum(kept_correct) / k
 
 
 def aurc(correct, score):
-    """Area under the risk(=error rate)-coverage curve. Lower is better."""
+    # average error rate over all coverages, lower is better
     coverage, acc = coverage_curve(correct, score)
     return float(np.mean(1 - acc))
 
@@ -87,7 +60,7 @@ def accuracy_at_coverage(correct, score, coverage):
 
 
 # ---------------------------------------------------------------------------
-# Figures
+# plots
 # ---------------------------------------------------------------------------
 
 def plot_certainty_split(df, name, threshold, path):
@@ -133,7 +106,7 @@ def plot_coverage_curves(curves, path):
 
 
 def plot_boxplots(data, path):
-    """Entropy of correct vs. wrong predictions, one pair of boxes per method."""
+    # entropy of correct (green) and wrong (red) predictions for each method
     names = list(data)
     fig, ax = plt.subplots(figsize=(1.8 * len(names) + 2, 4))
     positions, values, colors = [], [], []
@@ -183,6 +156,7 @@ def main():
                 selective_rows.append({"method": name, "score": score_name, "coverage": cov,
                                        "accuracy": acc, "n_deferred": n_deferred})
 
+        # split at the median entropy by default
         threshold = float(np.quantile(df["entropy"], args.split_quantile))
         plot_certainty_split(df, name, threshold, out / f"certainty_split_{name}.pdf")
 
