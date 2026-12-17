@@ -1,85 +1,74 @@
 # Patch-level Gleason grading with uncertainty quantification
 
-CP8321 mini-project 6. Classify SICAPv2 prostate biopsy patches into
-**NC (benign), G3, G4, G5** with ResNet-18, and estimate uncertainty with
-**MC dropout** and a **deep ensemble** so uncertain patches can be deferred to a pathologist.
+CP8321 mini-project 6.
+
+We train a ResNet-18 to classify prostate biopsy patches from SICAPv2 into four classes: benign (NC), Gleason 3, Gleason 4 and Gleason 5. On top of the classifier we estimate uncertainty with MC dropout and a deep ensemble, and check whether uncertain patches could be sent to a pathologist instead.
 
 ## Setup
 
-```bash
+```
 python -m venv .venv
-.venv\Scripts\activate          # Windows  (Linux/Mac: source .venv/bin/activate)
+.venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Put the dataset next to the repo (or pass `--data-root` / set `SICAP_ROOT`):
+The data is not in the repo. Download SICAPv2 and put it next to the repo folder like this:
 
 ```
-CP8321/GleasonProject/
-├── data/SICAPv2/        images/, masks/, partition/, wsi_labels.xlsx
-└── Patch-level-Gleason-grading-with-uncertainty-quantification/   (this repo)
+GleasonProject/
+    data/SICAPv2/      (images, masks, partition, wsi_labels.xlsx)
+    Patch-level-Gleason-grading-with-uncertainty-quantification/
 ```
 
-Check that everything is found (prints split sizes, class counts, class weights):
+If your data is somewhere else, use `--data-root` or set the `SICAP_ROOT` environment variable.
 
-```bash
+To check that the data loads:
+
+```
 python dataset.py --small 200
 ```
 
-## Files
+## Data split
 
-| File | What it does | Owner |
-|---|---|---|
-| `dataset.py` | SICAPv2 loader, official patient-wise split, leakage check, augmentations, class weights | Nazafarin |
-| `results_io.py` | The shared prediction-file format (`save_results` / `load_results`), entropy and MI | Nazafarin |
-| `metrics.py` | Accuracy, confusion matrix, per-class AUC, QWK, ECE / reliability diagrams | Nazafarin |
-| `uncertainty_analysis.py` | Uncertainty vs. correctness, high/low-certainty confusion matrices, accuracy-vs-coverage (deferral) | Nazafarin |
-| `make_fake_results.py` | Fake result files for testing the analysis before training is done | Nazafarin |
-| `train.py` | ResNet-18 training (baseline + ensemble members) | Max |
-| `mc_dropout.py` | MC dropout inference | Dima |
-
-## Split (official SICAPv2, patient-wise)
+We use the official patient-wise split that comes with SICAPv2 (fold Val1 for train/val and the official test set), so no patient appears in more than one split.
 
 | Split | Patches | Patients | NC | G3 | G4 | G5 |
 |---|---|---|---|---|---|---|
-| train (Val1/Train) | 7,472 | 56 | 3,088 | 1,204 | 2,662 | 518 |
-| val (Val1/Test) | 2,487 | 18 | 685 | 625 | 979 | 198 |
-| test (Test) | 2,122 | 21 | 644 | 393 | 853 | 232 |
+| Train | 7,472 | 56 | 3,088 | 1,204 | 2,662 | 518 |
+| Val | 2,487 | 18 | 685 | 625 | 979 | 198 |
+| Test | 2,122 | 21 | 644 | 393 | 853 | 232 |
 
-G4 cribriform (G4C) patches are also marked G4 in the partition files, so they are G4 here.
-Class weights for the loss (train split): NC 0.605, G3 1.551, G4 0.702, G5 3.606.
+Cribriform patches (G4C) are counted as G4. Since G5 is rare, the loss uses class weights computed from the training set (NC 0.605, G3 1.551, G4 0.702, G5 3.606).
 
-## Shared results format
+Training images are randomly cropped, flipped, rotated, colour-jittered and occasionally blurred. Validation and test images are only resized.
 
-Every method saves its **test-set** predictions with `results_io.save_results(...)` to
-`results/<method>.csv` (`baseline.csv`, `mc_dropout.csv`, `ensemble.csv`):
+## Files
 
-```
-patch_id, label, pred, p_nc, p_g3, p_g4, p_g5, maxprob, entropy, mi
-```
+- `dataset.py`: data loading, split, augmentation and class weights
+- `results_io.py`: saves and loads prediction files in a common format, and computes entropy and mutual information
+- `metrics.py`: accuracy, confusion matrix, per-class AUC, QWK and calibration (ECE, reliability diagrams)
+- `uncertainty_analysis.py`: compares uncertainty with correctness and computes accuracy at different coverage levels
+- `make_fake_results.py`: makes fake prediction files for testing the evaluation scripts
+
+## Saving predictions
+
+Each method saves its test-set predictions with `save_results` to `results/<method>.csv`:
 
 ```python
 from results_io import save_results
-save_results("results/baseline.csv", names, labels, probs)                       # probs [N, 4]
-save_results("results/mc_dropout.csv", names, labels, samples.mean(0), samples=samples)  # samples [T, N, 4]
-save_results("results/ensemble.csv", names, labels, members.mean(0), samples=members)    # members [5, N, 4]
+
+save_results("results/baseline.csv", names, labels, probs)
+save_results("results/mc_dropout.csv", names, labels, samples.mean(0), samples=samples)
+save_results("results/ensemble.csv", names, labels, members.mean(0), samples=members)
 ```
 
-Also keep the raw logits (`results/<method>_logits.npy`) in case we need them later.
+`probs` has shape [N, 4]. `samples` holds all MC dropout passes [T, N, 4] and `members` holds the ensemble predictions [5, N, 4].
 
 ## Evaluation
 
-```bash
+```
 python metrics.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv
 python uncertainty_analysis.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv
 ```
 
-Test the pipeline without trained models:
-
-```bash
-python make_fake_results.py
-python metrics.py results/fake/baseline.csv results/fake/mc_dropout.csv results/fake/ensemble.csv --out results/fake/metrics
-python uncertainty_analysis.py results/fake/baseline.csv results/fake/mc_dropout.csv results/fake/ensemble.csv --out results/fake/uncertainty
-```
-
-`results/` is git-ignored: share final CSVs/figures through the team drive.
+The `results/` folder is not tracked by git.
