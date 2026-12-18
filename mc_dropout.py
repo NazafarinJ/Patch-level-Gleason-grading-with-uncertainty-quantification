@@ -10,7 +10,7 @@ from results_io import save_results
 T = 30                                   # number of MC dropout passes
 DROPOUT_P = 0.2                     # dropout probability
 WEIGHTS = Path("checkpoints_dropout/resnet18_seed0.pt")     # Max's saved model 
-SMALL = None                              # 200 = quick laptop test will set to None for the real run
+SMALL = None                              # 200 = quick laptop test will set to none for the real run
 
 
 def enable_dropout_only(model):
@@ -45,7 +45,7 @@ with torch.no_grad():
         print(f"pass {t + 1}/{T} done")
 
 logits = torch.stack(all_logits)                 # [T, N, 4]
-samples = torch.softmax(logits, dim=2).numpy()   # probabilities, [T, N, 4]
+samples = torch.softmax(logits, dim=2).numpy()   # probabilities [T, N, 4]
 
 Path("results").mkdir(exist_ok=True)
 np.save("results/mc_dropout_logits.npy", logits.numpy())
