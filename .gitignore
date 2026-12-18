@@ -8,3 +8,5 @@ checkpoints/
 checkpoints_aug/
 checkpoints_lr3e5/
 __pycache__/
+checkpoints_dropout/
+checkpoints_dropout_0_5/
