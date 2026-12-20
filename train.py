@@ -128,9 +128,9 @@ def train_one_seed(seed: int, args, device: torch.device):
     return val_out, test_out
 
 # Test with default parameters for the training current run was done with:
-# final run was with: 15 epochs, learning rate 3e-5, weight decay 1e-3, batch size 32, dropout 0.0, 5 seeds (0-4), num workers 4
+# final run was with: 15 epochs, learning rate 1e-4, weight decay 1e-4, batch size 32, dropout 0.0, 5 seeds (0-4), num workers 4
 # command:
-# python train.py --epochs 15 --seeds 0 1 2 3 4 --lr 3e-5 --weight-decay 1e-3 --num-workers 4 --out-dir results/run_lr3e5 --checkpoints-dir checkpoints_lr3e5
+# python train.py --epochs 15 --seeds 0 1 2 3 4 --lr 1e-4 --weight-decay 1e-4 --num-workers 4 --out-dir results/run_lr1e4 --checkpoints-dir checkpoints_lr1e4
 def main():
     parser = argparse.ArgumentParser(description="Train ResNet-18 Baseline + Deep Ensemble")
     parser.add_argument("--data-root", default=None)
@@ -141,7 +141,7 @@ def main():
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--dropout", type=float, default=0.0)
     parser.add_argument("--num-workers", type=int, default=0)
-    parser.add_argument("--small", type=int, default=None, help="z.B. 100 vor Laptop-Test")
+    parser.add_argument("--small", type=int, default=None, help="for example 100 for Laptop-Test")
     parser.add_argument("--out-dir", default="results")
     parser.add_argument("--checkpoints-dir", default="checkpoints")
     args = parser.parse_args()
