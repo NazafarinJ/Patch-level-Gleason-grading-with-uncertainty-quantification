@@ -107,7 +107,6 @@ def plot_coverage_curves(curves, path):
 
 
 # ---------------------------------------------------------------------------
-
 def main():
     parser = argparse.ArgumentParser(description="Uncertainty analysis for result CSVs")
     parser.add_argument("files", nargs="+")
