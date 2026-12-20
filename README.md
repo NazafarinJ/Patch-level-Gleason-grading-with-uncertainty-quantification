@@ -116,8 +116,8 @@ save_results("results/ensemble.csv", names, labels, members.mean(0), samples=mem
 ```
 python metrics.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv --out results/metrics
 python uncertainty_analysis.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv --out results/uncertainty
-The first command writes the classification and calibration metrics and the reliability diagrams. The second writes the uncertainty plots, the coverage curves and the confident/uncertain confusion matrices. The `results/` folder is not tracked by git.
 ```
+The first command writes the classification and calibration metrics and the reliability diagrams. The second writes the uncertainty plots, the coverage curves and the confident/uncertain confusion matrices. The `results/` folder is not tracked by git.
 ## Team
 
 - **Nazafarin Jalilian**: repository and data pipeline, shared results format, evaluation and calibration analysis, final tables and figures
