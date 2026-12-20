@@ -116,6 +116,7 @@ save_results("results/ensemble.csv", names, labels, members.mean(0), samples=mem
 ```
 python metrics.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv --out results/metrics
 python uncertainty_analysis.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv --out results/uncertainty
+The first command writes the classification and calibration metrics and the reliability diagrams. The second writes the uncertainty plots, the coverage curves and the confident/uncertain confusion matrices. The `results/` folder is not tracked by git.
 ```
 ## Team
 
@@ -123,4 +124,4 @@ python uncertainty_analysis.py results/baseline.csv results/mc_dropout.csv resul
 - **Maximilian Nesan**: model training pipeline, hyperparameter and augmentation runs, baseline and deep ensemble
 - **Dima Tawfik**: MC dropout implementation and inference, dropout-rate comparison, and uncertainty analysis figures and heatmaps
 
-The first command writes the classification and calibration metrics and the reliability diagrams. The second writes the uncertainty plots, the coverage curves and the confident/uncertain confusion matrices. The `results/` folder is not tracked by git.
+
