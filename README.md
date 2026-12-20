@@ -2,7 +2,7 @@
 
 CP8321 mini-project 6.
 
-We train a ResNet-18 to classify prostate biopsy patches from SICAPv2 into four classes: benign (NC), Gleason 3, Gleason 4 and Gleason 5. On top of the classifier we estimate uncertainty with MC dropout and a deep ensemble, and check whether uncertain patches could be sent to a pathologist instead.
+We train a ResNet-18 to classify prostate biopsy patches from SICAPv2 into four classes: benign (NC), Gleason 3, Gleason 4 and Gleason 5. On top of the classifier we estimate uncertainty with MC dropout and a deep ensemble, and check whether the uncertain patches are the ones worth sending to a pathologist.
 
 ## Setup
 
@@ -45,31 +45,35 @@ Training images are randomly cropped, flipped, rotated, colour-jittered and occa
 ## Files
 
 - `dataset.py`: data loading, split, augmentation and class weights
+- `train.py`: trains ResNet-18 (baseline, deep ensemble and the dropout model) and saves predictions and logits
+- `mc_dropout.py`: runs MC dropout inference with the trained dropout model (30 passes per patch) and saves the predictions
 - `results_io.py`: saves and loads prediction files in a common format, and computes entropy and mutual information
 - `metrics.py`: accuracy, confusion matrix, per-class AUC, QWK and calibration (ECE, reliability diagrams)
 - `uncertainty_analysis.py`: compares uncertainty with correctness and computes accuracy at different coverage levels
+- `uncertainty_heatmaps.py`: draws slide-level maps of the true grade, predicted grade, entropy and mutual information
 - `make_fake_results.py`: makes fake prediction files for testing the evaluation scripts
-- `train.py`: trains ResNet-18 (baseline, deep ensemble and optional dropout model) and saves predictions and logits
 
 ## Training
 
-Train the baseline and 5-seed deep ensemble:
+Train the baseline and the 5-seed deep ensemble (the seed 0 model doubles as the baseline):
+
 ```
 python train.py --epochs 15 --seeds 0 1 2 3 4 --num-workers 4
 ```
 
+Train a single model with a dropout layer for MC dropout:
 
-Train a single model with dropout for MC dropout inference:
 ```
 python train.py --epochs 15 --seeds 0 --dropout 0.2 --num-workers 4 --out-dir results/run_dropout --checkpoints-dir checkpoints_dropout
 ```
 
+The defaults are 15 epochs, batch size 32, learning rate 1e-4 and weight decay 1e-4. You can change any of them from the command line, for example to try a smaller learning rate:
 
-Defaults are `epochs=15`, `batch_size=32`, `lr=1e-4` and `weight_decay=1e-4`, all can be changed via CLI flags by chaning command as follows for instance:
 ```
-python train.py --epochs 15 --seeds 0 1 2 3 4 --lr 1e-4 --weight-decay 1e-4 --dropout 0.2 --num-workers 4 --out-dir results/run_dropout --checkpoints-dir checkpoints_dropout
+python train.py --epochs 15 --seeds 0 --lr 3e-5 --weight-decay 1e-4 --num-workers 4 --out-dir results/run_lr3e-5 --checkpoints-dir checkpoints_lr3e-5
 ```
-Checkpoints (`*.pt`) are saved locally and not tracked by git.
+
+Checkpoints (`*.pt`) are saved locally and are not tracked by git.
 
 ## Saving predictions
 
@@ -88,8 +92,8 @@ save_results("results/ensemble.csv", names, labels, members.mean(0), samples=mem
 ## Evaluation
 
 ```
-python metrics.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv
-python uncertainty_analysis.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv
+python metrics.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv --out results/metrics
+python uncertainty_analysis.py results/baseline.csv results/mc_dropout.csv results/ensemble.csv --out results/uncertainty
 ```
 
-The `results/` folder is not tracked by git.
+The first command writes the classification and calibration metrics and the reliability diagrams. The second writes the uncertainty plots, the coverage curves and the confident/uncertain confusion matrices. The `results/` folder is not tracked by git.
