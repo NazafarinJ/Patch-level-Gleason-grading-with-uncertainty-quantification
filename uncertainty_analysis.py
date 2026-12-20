@@ -88,40 +88,19 @@ def plot_certainty_split(df, name, threshold, path):
     fig.savefig(path, dpi=200)
     plt.close(fig)
 
-
 def plot_coverage_curves(curves, path):
+    # only the entropy curves, one line per method, to keep the figure readable
     fig, ax = plt.subplots(figsize=(5.5, 4))
     for (name, score), (coverage, acc) in curves.items():
-        style = {"least_conf": ":", "entropy": "-", "mi": "--"}[score]
-        ax.plot(coverage, acc, style, label=f"{name} - {SCORE_LABELS[score]}")
+        if score != "entropy":
+            continue
+        ax.plot(coverage, acc, "-", label=name)
     ax.set_xlim(0, 1)
     ax.set_xlabel("Coverage (fraction of patches the model keeps)")
     ax.set_ylabel("Accuracy on kept patches")
-    ax.set_title("Selective prediction: defer the most uncertain patches", fontsize=10)
-    ax.legend(fontsize=7)
+    ax.set_title("Selective prediction (ranked by predictive entropy)", fontsize=10)
+    ax.legend(fontsize=8)
     ax.grid(alpha=0.3)
-    fig.tight_layout()
-    fig.savefig(path, dpi=200)
-    plt.close(fig)
-
-
-def plot_boxplots(data, path):
-    # entropy of correct (green) and wrong (red) predictions for each method
-    names = list(data)
-    fig, ax = plt.subplots(figsize=(1.8 * len(names) + 2, 4))
-    positions, values, colors = [], [], []
-    for i, name in enumerate(names):
-        correct, ent = data[name]
-        values += [ent[correct], ent[~correct]]
-        positions += [3 * i, 3 * i + 1]
-        colors += ["tab:green", "tab:red"]
-    box = ax.boxplot(values, positions=positions, widths=0.8, patch_artist=True, showfliers=False)
-    for patch, color in zip(box["boxes"], colors):
-        patch.set_facecolor(color)
-        patch.set_alpha(0.5)
-    ax.set_xticks([3 * i + 0.5 for i in range(len(names))], names)
-    ax.set_ylabel("Predictive entropy")
-    ax.set_title("Entropy: correct (green) vs. wrong (red)", fontsize=10)
     fig.tight_layout()
     fig.savefig(path, dpi=200)
     plt.close(fig)
