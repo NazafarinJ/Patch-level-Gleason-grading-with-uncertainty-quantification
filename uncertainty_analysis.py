@@ -19,7 +19,6 @@ from sklearn.metrics import confusion_matrix, roc_auc_score
 from results_io import CLASS_NAMES, load_results
 
 COVERAGES = [1.0, 0.9, 0.8, 0.7, 0.5]
-SCORE_LABELS = {"least_conf": "1 - max prob", "entropy": "Entropy", "mi": "Mutual information"}
 
 
 def uncertainty_scores(df):
@@ -88,6 +87,7 @@ def plot_certainty_split(df, name, threshold, path):
     fig.savefig(path, dpi=200)
     plt.close(fig)
 
+
 def plot_coverage_curves(curves, path):
     # only the entropy curves, one line per method, to keep the figure readable
     fig, ax = plt.subplots(figsize=(5.5, 4))
@@ -106,7 +106,30 @@ def plot_coverage_curves(curves, path):
     plt.close(fig)
 
 
+def plot_boxplots(data, path):
+    # entropy of correct (green) and wrong (red) predictions for each method
+    names = list(data)
+    fig, ax = plt.subplots(figsize=(1.8 * len(names) + 2, 4))
+    positions, values, colors = [], [], []
+    for i, name in enumerate(names):
+        correct, ent = data[name]
+        values += [ent[correct], ent[~correct]]
+        positions += [3 * i, 3 * i + 1]
+        colors += ["tab:green", "tab:red"]
+    box = ax.boxplot(values, positions=positions, widths=0.8, patch_artist=True, showfliers=False)
+    for patch, color in zip(box["boxes"], colors):
+        patch.set_facecolor(color)
+        patch.set_alpha(0.5)
+    ax.set_xticks([3 * i + 0.5 for i in range(len(names))], names)
+    ax.set_ylabel("Predictive entropy")
+    ax.set_title("Entropy: correct (green) vs. wrong (red)", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
 # ---------------------------------------------------------------------------
+
 def main():
     parser = argparse.ArgumentParser(description="Uncertainty analysis for result CSVs")
     parser.add_argument("files", nargs="+")
