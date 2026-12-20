@@ -49,6 +49,28 @@ Training images are randomly cropped, flipped, rotated, colour-jittered and occa
 - `metrics.py`: accuracy, confusion matrix, per-class AUC, QWK and calibration (ECE, reliability diagrams)
 - `uncertainty_analysis.py`: compares uncertainty with correctness and computes accuracy at different coverage levels
 - `make_fake_results.py`: makes fake prediction files for testing the evaluation scripts
+- `train.py`: trains ResNet-18 (baseline, deep ensemble and optional dropout model) and saves predictions and logits
+
+## Training
+
+Train the baseline and 5-seed deep ensemble:
+```
+python train.py --epochs 15 --seeds 0 1 2 3 4 --num-workers 4
+```
+
+
+Train a single model with dropout for MC dropout inference:
+```
+python train.py --epochs 15 --seeds 0 --dropout 0.2 --num-workers 4 --out-dir results/run_dropout --checkpoints-dir checkpoints_dropout
+```
+
+
+Defaults are `epochs=15`, `batch_size=32`, `lr=1e-4` and `weight_decay=1e-4`, all can be changed via CLI flags by chaning command as follows for instance:
+```
+python train.py --epochs 15 --seeds 0 1 2 3 4 --lr 1e-4 --weight-decay 1e-4 --dropout 0.2 --num-workers 4 --out-dir results/run_dropout --checkpoints-dir checkpoints_dropout
+```
+
+Checkpoints (`*.pt`) are saved locally and not tracked by git.
 
 ## Saving predictions
 
